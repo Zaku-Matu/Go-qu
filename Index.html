@@ -1,0 +1,1010 @@
+
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ゴギンズ・フィジカル・ジャイロ手帳</title>
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        body { overflow-x: hidden; background-color: #050811; color: #f1f5f9; }
+        button, a, input { touch-action: manipulation; }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type="number"], input[type="time"], input[type="text"] { -moz-appearance: textfield; }
+        input:focus { outline: 2px solid #ef4444; outline-offset: -1px; }
+
+        /* Tactical Retro Double Border Box */
+        .goggins-window {
+            background-color: #000000;
+            border: 4px solid #ef4444; /* Tactical Red */
+            border-radius: 12px;
+            box-shadow: 0 0 0 4px #000000, 0 10px 25px rgba(0,0,0,0.8);
+        }
+        
+        .dq-window-retro {
+            background-color: #000000;
+            border: 4px solid #ffffff;
+            border-radius: 8px;
+            box-shadow: 0 0 0 4px #000000, 0 10px 20px rgba(0,0,0,0.7);
+        }
+
+        /* Running animations */
+        @keyframes belt-slide {
+            0% { stroke-dashoffset: 0; }
+            100% { stroke-dashoffset: -20; }
+        }
+        .animate-belt-walk {
+            stroke-dasharray: 5 3;
+            animation: belt-slide 0.3s linear infinite;
+        }
+        .animate-belt-run {
+            stroke-dasharray: 5 3;
+            animation: belt-slide 0.1s linear infinite;
+        }
+
+        @keyframes slime-bob {
+            0%, 100% { transform: translateY(0px) scaleY(1); }
+            50% { transform: translateY(-4px) scaleY(0.92) scaleX(1.05); }
+        }
+        .animate-slime-walk {
+            animation: slime-bob 0.5s ease-in-out infinite;
+        }
+        .animate-slime-run {
+            animation: slime-bob 0.22s ease-in-out infinite;
+        }
+
+        @keyframes sweat-fly {
+            0% { transform: translate(0, 0) scale(1); opacity: 1; }
+            100% { transform: translate(-20px, 12px) scale(0.2); opacity: 0; }
+        }
+        .animate-sweat {
+            animation: sweat-fly 0.4s ease-out infinite;
+        }
+    </style>
+</head>
+<body class="p-2 font-sans relative max-w-lg mx-auto pb-8">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- RPG Icon Components ---
+        const RunningIcon = ({ size, className }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m22 2-7 20-4-9-9-4Z"></path><path d="M22 2 11 13"></path></svg>;
+        const Lock = ({ size, className }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>;
+        const RotateCcw = ({ size, className }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>;
+        const Download = ({ size, className }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>;
+        const Mic = ({ size, className }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>;
+        const ChevronLeft = ({ size, className }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m15 18-6-6 6-6"/></svg>;
+        const ChevronRight = ({ size, className }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m9 18 6-6-6-6"/></svg>;
+        const Edit2 = ({ size, className }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>;
+        const Check = ({ size, className }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M20 6 9 17l-5-5"/></svg>;
+        const Flame = ({ size, className }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>;
+
+        // --- WEB AUDIO API SE SYNTHESIZER ---
+        let audioCtx = null;
+        const playSound = (type) => {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                const now = audioCtx.currentTime;
+
+                if (type === 'select') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(550, now);
+                    osc.frequency.exponentialRampToValueAtTime(200, now + 0.08);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                } else if (type === 'complete') {
+                    const notes = [293.66, 329.63, 349.23, 392.00, 392.00, 440.00, 493.88, 523.25];
+                    notes.forEach((f, i) => {
+                        osc.frequency.setValueAtTime(f, now + i * 0.07);
+                    });
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+                    osc.start(now);
+                    osc.stop(now + 0.6);
+                } else if (type === 'level_up') {
+                    const fanfare = [523.25, 523.25, 659.25, 587.33, 659.25, 783.99, 1046.50];
+                    fanfare.forEach((f, i) => {
+                        osc.frequency.setValueAtTime(f, now + i * 0.1);
+                    });
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.9);
+                    osc.start(now);
+                    osc.stop(now + 0.9);
+                } else if (type === 'beep') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(220, now);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                }
+            } catch (e) {
+                console.log("Audio exception", e);
+            }
+        };
+
+        function App() {
+            const [items, setItems] = useState([]);
+            const [isLocked, setIsLocked] = useState(false);
+            const [statusMsg, setStatusMsg] = useState("");
+            const [recordingId, setRecordingId] = useState(null);
+            const [editModeId, setEditModeId] = useState(null);
+            const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, message: "", onConfirm: null });
+            
+            // --- Goggins Quest states ---
+            const [vocation, setVocation] = useState("ネイビーシールズ");
+            const [disciplinePoints, setDisciplinePoints] = useState(150);
+            
+            // --- Custom Modal/Keypad Fallback ---
+            const [isKeypadOpen, setIsKeypadOpen] = useState(false);
+            const [keypadValue, setKeypadValue] = useState("");
+            const [keypadTarget, setKeypadTarget] = useState(null); 
+            const [isVocationModalOpen, setIsVocationModalOpen] = useState(false);
+            const [customVocationText, setCustomVocationText] = useState("");
+
+            // --- Pedometer & Motion States ---
+            const [isSensorActive, setIsSensorActive] = useState(false);
+            const [steps, setSteps] = useState(0);
+            const [mode, setMode] = useState("walk"); 
+            const [speed, setSpeed] = useState(0.0); 
+            const [calories, setCalories] = useState(0); 
+            
+            const lastStepTime = useRef(0);
+
+            const [currentIndex, setCurrentIndex] = useState(() => {
+                const savedIndex = localStorage.getItem('gogginsCurrentIndex');
+                return savedIndex !== null ? parseInt(savedIndex, 10) : 0;
+            });
+
+            useEffect(() => {
+                const savedData = localStorage.getItem('gogginsAppData_v5');
+                const savedLock = localStorage.getItem('isLocked_v5');
+                const savedDP = localStorage.getItem('gogginsDP_v5');
+                const savedSteps = localStorage.getItem('gogginsSteps_v5');
+                const savedVocation = localStorage.getItem('gogginsVocation_v5');
+
+                if (savedData) {
+                    setItems(JSON.parse(savedData));
+                    setIsLocked(savedLock === 'true');
+                    if (savedDP) setDisciplinePoints(parseInt(savedDP, 10));
+                    if (savedSteps) setSteps(parseInt(savedSteps, 10));
+                    if (savedVocation) {
+                        setVocation(savedVocation);
+                        setCustomVocationText(savedVocation);
+                    }
+                } else {
+                    const initialItems = Array.from({ length: 10 }, (_, i) => ({
+                        id: i + 1, arrival: null, departure: null, duration: null,
+                        del: "", // REP
+                        pic: "", // SET
+                        memo: "", stepsCount: 0, calorieBurned: 0,
+                        discipline: { workout: false, core: false, stretch: false }
+                    }));
+                    setItems(initialItems);
+                }
+            }, []);
+
+            // Save variables helper
+            const saveState = (updatedItems, dp = disciplinePoints, sCount = steps, voc = vocation) => {
+                localStorage.setItem('gogginsAppData_v5', JSON.stringify(updatedItems));
+                localStorage.setItem('isLocked_v5', isLocked.toString());
+                localStorage.setItem('gogginsDP_v5', dp.toString());
+                localStorage.setItem('gogginsSteps_v5', sCount.toString());
+                localStorage.setItem('gogginsVocation_v5', voc);
+            };
+
+            const getVocationBadge = (v) => {
+                if (v === "一般市民") return "💀 一般市民";
+                if (v === "陸軍レンジャー") return "⚡ 陸軍レンジャー";
+                if (v === "ネイビーシールズ") return "🔱 ネイビーシールズ";
+                return "👑 " + v;
+            };
+
+            // --- Real Gyro step detection ---
+            const requestSensorPermission = () => {
+                playSound('select');
+                if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+                    DeviceMotionEvent.requestPermission()
+                        .then(response => {
+                            if (response === 'granted') {
+                                startMotionTracking();
+                            } else {
+                                showStatus("ジャイロの許可がありません。代替に+100歩をご利用ください");
+                            }
+                        })
+                        .catch(err => {
+                            console.error(err);
+                            showStatus("センサー接続中にエラーが発生しました");
+                        });
+                } else {
+                    startMotionTracking();
+                }
+            };
+
+            const startMotionTracking = () => {
+                setIsSensorActive(true);
+                window.addEventListener('devicemotion', handleDeviceMotion, true);
+                showStatus("ジャイロ・加速度センサー起動完了！");
+            };
+
+            const handleDeviceMotion = (event) => {
+                let acc = event.accelerationIncludingGravity || event.acceleration;
+                if (!acc) return;
+
+                const x = acc.x || 0;
+                const y = acc.y || 0;
+                const z = acc.z || 0;
+                const totalAccel = Math.sqrt(x*x + y*y + z*z);
+
+                const threshold = mode === 'run' ? 14.5 : 12.0; 
+                const now = Date.now();
+                const timeDiff = now - lastStepTime.current;
+
+                if (totalAccel > threshold && timeDiff > 350) {
+                    lastStepTime.current = now;
+                    setSteps(prev => {
+                        const newSteps = prev + 1;
+                        localStorage.setItem('gogginsSteps_v5', newSteps.toString());
+                        
+                        setCalories(c => {
+                            const multiplier = mode === 'run' ? 0.065 : 0.045;
+                            return Math.round(newSteps * multiplier);
+                        });
+
+                        const targetSpeed = mode === 'run' ? 14.2 : 5.4;
+                        setSpeed(targetSpeed);
+
+                        // Auto append steps to the active task row
+                        setItems(prevItems => {
+                            const newItems = prevItems.map((item, idx) => {
+                                if (idx === currentIndex) {
+                                    return { ...item, stepsCount: (item.stepsCount || 0) + 1 };
+                                }
+                                return item;
+                            });
+                            localStorage.setItem('gogginsAppData_v5', JSON.stringify(newItems));
+                            return newItems;
+                        });
+
+                        return newSteps;
+                    });
+                }
+            };
+
+            // Simulated step trigger for desktop debugging
+            const simulateStep = () => {
+                playSound('select');
+                setSteps(prev => {
+                    const newSteps = prev + 100; // adds 100 steps
+                    localStorage.setItem('gogginsSteps_v5', newSteps.toString());
+                    setCalories(Math.round(newSteps * (mode === 'run' ? 0.065 : 0.045)));
+                    setSpeed(mode === 'run' ? 15.5 : 5.8);
+
+                    setItems(prevItems => {
+                        const newItems = prevItems.map((item, idx) => {
+                            if (idx === currentIndex) {
+                                return { ...item, stepsCount: (item.stepsCount || 0) + 100 };
+                            }
+                            return item;
+                        });
+                        localStorage.setItem('gogginsAppData_v5', JSON.stringify(newItems));
+                        return newItems;
+                    });
+
+                    return newSteps;
+                });
+                showStatus("100歩追加（シミュレート）");
+            };
+
+            const handleTextChange = (id, field, value) => {
+                if (field === 'memo') {
+                    value = value.replace(/[^\x20-\x7E]/g, '');
+                }
+
+                setItems(prev => {
+                    const newItems = prev.map(item => item.id === id ? { ...item, [field]: value } : item);
+                    saveState(newItems);
+                    return newItems;
+                });
+            };
+
+            const handleTimeChange = (id, field, value) => {
+                setItems(prev => {
+                    const newItems = prev.map(item => {
+                        if (item.id === id) {
+                            let updatedItem = { ...item, [field]: value };
+                            if (updatedItem.arrival && updatedItem.departure) {
+                                const [h1, m1] = updatedItem.arrival.split(':').map(Number);
+                                const [h2, m2] = updatedItem.departure.split(':').map(Number);
+                                const diff = (h2 * 60 + m2) - (h1 * 60 + m1);
+                                updatedItem.duration = diff >= 0 ? `${diff}分` : 'エラー';
+                            } else {
+                                updatedItem.duration = null;
+                            }
+                            return updatedItem;
+                        }
+                        return item;
+                    });
+                    saveState(newItems);
+                    return newItems;
+                });
+            };
+
+            // Toggle Discipline activities: workout, core (体幹), stretch
+            const toggleDiscipline = (id, key) => {
+                if (isLocked) return;
+                playSound('select');
+                setItems(prev => {
+                    const newItems = prev.map(item => {
+                        if (item.id === id) {
+                            const disc = item.discipline || { workout: false, core: false, stretch: false };
+                            const updatedDisc = { ...disc, [key]: !disc[key] };
+                            
+                            // Award discipline points bonus for marking training!
+                            if (updatedDisc[key]) {
+                                setDisciplinePoints(prevDP => {
+                                    const nextDP = prevDP + 5;
+                                    localStorage.setItem('gogginsDP_v5', nextDP.toString());
+                                    return nextDP;
+                                });
+                            }
+
+                            return { ...item, discipline: updatedDisc };
+                        }
+                        return item;
+                    });
+                    saveState(newItems);
+                    return newItems;
+                });
+            };
+
+            const recordAction = (id, type) => {
+                if (isLocked) return;
+                const now = new Date();
+                const timeString = now.toLocaleTimeString('ja-JP', { hour12: false });
+                
+                playSound('complete');
+
+                setItems(prevItems => {
+                    const newItems = prevItems.map(item => {
+                        if (item.id === id) {
+                            let updatedItem = { ...item, [type]: timeString };
+                            const arrivalTime = type === 'arrival' ? timeString : item.arrival;
+                            const departureTime = type === 'departure' ? timeString : item.departure;
+                            if (arrivalTime && departureTime) {
+                                const [h1, m1] = arrivalTime.split(':').map(Number);
+                                const [h2, m2] = departureTime.split(':').map(Number);
+                                const diff = (h2 * 60 + m2) - (h1 * 60 + m1);
+                                updatedItem.duration = diff >= 0 ? `${diff}分` : 'エラー';
+                            }
+                            return updatedItem;
+                        }
+                        return item;
+                    });
+                    
+                    if (type === 'departure') {
+                        const earnedDP = mode === 'run' ? 30 : 15;
+                        setDisciplinePoints(dp => {
+                            const nextDP = dp + earnedDP;
+                            localStorage.setItem('gogginsDP_v5', nextDP.toString());
+                            return nextDP;
+                        });
+                        showStatus(`修行ミッション完了！ +${earnedDP} DP 獲得！`);
+                    }
+
+                    saveState(newItems);
+                    return newItems;
+                });
+
+                if (type === 'departure') {
+                    // Instantly open tactile numeric input keypad for REP count!
+                    openNumericKeypad(id, 'del');
+                }
+            };
+
+            // Trigger Custom Tactile Numeric Keypad Modal
+            const openNumericKeypad = (id, targetField) => {
+                playSound('select');
+                setKeypadTarget({ id, field: targetField });
+                const currentVal = items.find(it => it.id === id)?.[targetField] || "";
+                setKeypadValue(currentVal.toString());
+                setIsKeypadOpen(true);
+            };
+
+            const handleKeypadPress = (num) => {
+                playSound('select');
+                setKeypadValue(prev => {
+                    if (prev.length >= 4) return prev; // Limit length
+                    return prev + num;
+                });
+            };
+
+            const clearKeypad = () => {
+                playSound('beep');
+                setKeypadValue("");
+            };
+
+            // AI Voice parsing reps & sets
+            const startVoiceInput = (id, targetField) => {
+                if (isLocked) return;
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (!SpeechRecognition) { 
+                    // Fallback instantly to Keypad
+                    showStatus("マイク非対応・制限中のためテンキーを起動しました！");
+                    openNumericKeypad(id, targetField);
+                    return; 
+                }
+
+                setRecordingId(`num-${id}`);
+                const recognition = new SpeechRecognition();
+                recognition.lang = 'ja-JP';
+
+                recognition.onresult = (event) => {
+                    const speechResult = event.results[0][0].transcript;
+                    const numbers = speechResult.match(/\d+/g);
+                    if (numbers && numbers.length >= 1) {
+                        handleTextChange(id, targetField, numbers[0]);
+                        showStatus(`音声認識: ${numbers[0]}`);
+                    }
+                };
+
+                recognition.onerror = () => {
+                    showStatus("マイクアクセス制限のためテンキーを起動します。");
+                    openNumericKeypad(id, targetField);
+                };
+
+                recognition.onend = () => setRecordingId(null);
+                try {
+                    recognition.start();
+                    showStatus("マイク起動中... 数値を言ってください");
+                } catch(err) {
+                    openNumericKeypad(id, targetField);
+                }
+            };
+
+            const startMemoVoiceInput = (id) => {
+                if (isLocked) return;
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (!SpeechRecognition) {
+                    showStatus("マイク非対応のため手入力してください");
+                    return;
+                }
+
+                setRecordingId(`memo-${id}`);
+                const recognition = new SpeechRecognition();
+                recognition.lang = 'ja-JP';
+
+                recognition.onresult = (event) => {
+                    let text = event.results[0][0].transcript;
+                    text = text.replace(/[^\x20-\x7E]/g, '');
+
+                    const currentItem = items.find(item => item.id === id);
+                    const newMemo = currentItem.memo ? currentItem.memo + " " + text : text;
+                    handleTextChange(id, 'memo', newMemo);
+                    showStatus("メモを追記しました！");
+                    setRecordingId(null);
+                };
+                recognition.onerror = () => { setRecordingId(null); showStatus("マイクエラーが発生しました"); };
+                recognition.onend = () => setRecordingId(null);
+                try { recognition.start(); showStatus("メモ内容を話してください"); } catch(e) { setRecordingId(null); }
+            };
+
+            // Export to CSV with BOM (Japanese excel support)
+            const exportToCSV = () => {
+                playSound('select');
+                let csvContent = "\uFEFF"; // BOM
+                csvContent += "No,到着時間,出発時間,滞在時間,回数(REP),セット数/秒数(SET),歩数,筋トレ,体幹,ストレッチ,メモ\n";
+
+                items.forEach((it) => {
+                    const d = it.discipline || { workout: false, core: false, stretch: false };
+                    csvContent += `${it.id},${it.arrival || ''},${it.departure || ''},${it.duration || ''},${it.del || ''},${it.pic || ''},${it.stepsCount || 0},${d.workout ? '済' : '未'},${d.core ? '済' : '未'},${d.stretch ? '済' : '未'},"${it.memo || ''}"\n`;
+                });
+
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                const today = new Date();
+                a.download = `ゴギンズフィジカルログ_${today.getFullYear()}${(today.getMonth()+1).toString().padStart(2,'0')}${today.getDate().toString().padStart(2,'0')}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showStatus("フィジカルCSVデータを書き出しました！");
+            };
+
+            // ★改良：役職/階級をリセット時にも消去せず「維持したまま」他の数値を完全リセットする関数
+            const resetApp = () => {
+                playSound('complete');
+                const initialItems = Array.from({ length: 10 }, (_, i) => ({ 
+                    id: i + 1, arrival: null, departure: null, duration: null, 
+                    del: "", pic: "", memo: "", stepsCount: 0, calorieBurned: 0,
+                    discipline: { workout: false, core: false, stretch: false } 
+                })); 
+                setIsLocked(false); 
+                setItems(initialItems);
+                setSteps(0);
+                setDisciplinePoints(150);
+                
+                // 役職（vocation）はリセットせずそのまま引き継ぐ！
+                // ローカルストレージ内の特定の進捗キーのみを部分削除
+                localStorage.removeItem('gogginsAppData_v5');
+                localStorage.removeItem('isLocked_v5');
+                localStorage.removeItem('gogginsDP_v5');
+                localStorage.removeItem('gogginsSteps_v5');
+                
+                // 役職データを維持してセーブ状態を同期
+                saveState(initialItems, 150, 0, vocation);
+                
+                setCurrentIndex(0); 
+                closeDialog();
+                showStatus("役職を維持してログのみをリセットしました！");
+            };
+
+            const saveVocationChange = () => {
+                playSound('complete');
+                setVocation(customVocationText);
+                saveState(items, disciplinePoints, steps, customVocationText);
+                setIsVocationModalOpen(false);
+                showStatus(`精神階級を『${customVocationText}』に変更完了！`);
+            };
+
+            const closeDialog = () => setConfirmDialog({ isOpen: false, message: "", onConfirm: null });
+
+            const goToNext = () => {
+                if (currentIndex < items.length - 1) {
+                    const next = currentIndex + 1;
+                    setCurrentIndex(next);
+                    localStorage.setItem('gogginsCurrentIndex', next);
+                    setEditModeId(null);
+                    window.scrollTo(0, 0);
+                    playSound('select');
+                }
+            };
+
+            const goToPrev = () => {
+                if (currentIndex > 0) {
+                    const prev = currentIndex - 1;
+                    setCurrentIndex(prev);
+                    localStorage.setItem('gogginsCurrentIndex', prev);
+                    setEditModeId(null);
+                    window.scrollTo(0, 0);
+                    playSound('select');
+                }
+            };
+
+            if (items.length === 0) return null;
+            const item = items[currentIndex];
+            const isEditing = editModeId === item.id;
+            const dState = item.discipline || { workout: false, core: false, stretch: false };
+
+            return (
+                <div className="space-y-4 pb-20">
+                    {/* タクティカル ヘッダー */}
+                    <header className="flex justify-between items-center bg-slate-950 p-3.5 rounded-2xl shadow-md border border-slate-800">
+                        <div className="flex items-center gap-2">
+                            <Flame size={20} className="text-red-500 animate-pulse" />
+                            <h1 className="text-sm font-black text-slate-100 flex flex-col">
+                                <span className="rpg-font text-rose-500 text-xs">GOGGINS PHYSICAL</span>
+                                <span className="text-[9px] text-slate-500 font-bold uppercase tracking-wider font-mono">Discipline & Steps</span>
+                            </h1>
+                        </div>
+                        <div className="flex gap-2">
+                            <button onClick={exportToCSV} className="p-2 rounded-lg bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300" title="CSVエクスポート"><Download size={18} /></button>
+                            <button onClick={() => setConfirmDialog({ isOpen: true, message: isLocked ? '制限を解除しますか？' : '画面の入力をロックしますか？', onConfirm: () => { setIsLocked(!isLocked); localStorage.setItem('isLocked_v5', (!isLocked).toString()); closeDialog(); }})} className={`p-2 rounded-lg border ${isLocked ? 'bg-red-950 border-red-500 text-red-400' : 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800'}`} title="手帳ロック"><Lock size={18} /></button>
+                            <button onClick={() => setConfirmDialog({ isOpen: true, message: 'すべての規律・歩数ログ・進捗をリセットしますか？（※役職名はそのまま維持されます）', onConfirm: resetApp })} className="p-2 rounded-lg bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300" title="初期化（役職維持）"><RotateCcw size={18} /></button>
+                        </div>
+                    </header>
+
+                    {statusMsg && (
+                        <div className="fixed top-16 left-1/2 transform -translate-x-1/2 bg-rose-600 text-white px-4 py-2.5 rounded-full shadow-2xl text-xs font-black z-50 animate-pulse text-center w-[85%] font-mono border-2 border-white">
+                            {statusMsg}
+                        </div>
+                    )}
+
+                    {/* Goggins Slime Running Viewport (アバター ＆ 歩数計) */}
+                    <div className="bg-slate-950 p-4 rounded-3xl border-2 border-slate-800 relative flex flex-col md:flex-row items-center gap-4">
+                        <div className="flex flex-col items-center flex-shrink-0">
+                            {/* Running Slime Animation */}
+                            <div className="w-20 h-20 bg-slate-900 rounded-2xl border-2 border-slate-800 p-1 relative flex items-center justify-center overflow-hidden">
+                                <svg viewBox="0 0 100 80" className="w-full h-full">
+                                    <line x1="0" y1="65" x2="100" y2="65" stroke="#1e293b" strokeWidth="1.5"/>
+                                    <line x1="15" y1="63" x2="85" y2="63" stroke="#ef4444" strokeWidth="2" className={mode === 'run' ? "animate-belt-run" : "animate-belt-walk"}/>
+                                    
+                                    <g className={mode === 'run' ? "animate-slime-run" : "animate-slime-walk"} style={{ transformOrigin: "50px 50px" }}>
+                                        <circle cx="25" cy="30" r="1.5" fill="#38bdf8" className="animate-sweat"/>
+                                        <circle cx="30" cy="35" r="1.2" fill="#38bdf8" style={{ animationDelay: "0.15s" }} className="animate-sweat"/>
+
+                                        <path d="M50 20 C65 20 82 45 82 62 A32 32 0 0 1 18 62 C18 45 35 20 50 20 Z" fill={mode === 'run' ? "#e11d48" : "#1e3a8a"} stroke="#fff" strokeWidth="4.5"/>
+                                        <rect x="25" y="32" width="50" height="7" fill="#000" rx="1.5" stroke="#fff" stroke-width="1"/>
+                                        <circle cx="38" cy="50" r="4.5" fill="#fff"/><circle cx="62" cy="50" r="4.5" fill="#fff"/>
+                                        <circle cx="38" cy="50" r="2" fill="#000"/><circle cx="62" cy="50" r="2" fill="#000"/>
+                                        <path d="M 42 62 Q 50 56 58 62" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round"/>
+                                    </g>
+                                </svg>
+                            </div>
+                            
+                            {/* 役職を変更できるボタン（リセット耐性） */}
+                            <button 
+                                onClick={() => { playSound('select'); setIsVocationModalOpen(true); }}
+                                className="text-[10px] text-rose-400 font-extrabold uppercase mt-2 font-mono tracking-widest bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 hover:bg-slate-800 active:scale-95 transition"
+                            >
+                                {vocation || "未設定"} ✏️
+                            </button>
+                        </div>
+
+                        {/* Gyro Step metrics panel */}
+                        <div className="flex-grow w-full space-y-3">
+                            <div className="flex justify-between items-center">
+                                <span className="text-xs font-bold text-slate-400">現在までの総歩数</span>
+                                <span className="text-lg font-black text-slate-100 font-mono">{steps} <span className="text-xs text-slate-400">Steps</span></span>
+                            </div>
+
+                            {/* Live metrics */}
+                            <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                                <div className="bg-slate-900 border border-slate-800 rounded-xl p-2">
+                                    <div className="text-[9px] text-slate-500 font-bold uppercase">推定速度</div>
+                                    <div className="text-sm font-black text-rose-400 font-mono mt-0.5">{speed.toFixed(1)} <span className="text-[8px]">km/h</span></div>
+                                </div>
+                                <div className="bg-slate-900 border border-slate-800 rounded-xl p-2">
+                                    <div className="text-[9px] text-slate-500 font-bold uppercase">消費カロリー</div>
+                                    <div className="text-sm font-black text-yellow-500 font-mono mt-0.5">{calories} <span className="text-[8px]">kcal</span></div>
+                                </div>
+                                <div className="bg-slate-900 border border-slate-800 rounded-xl p-2">
+                                    <div className="text-[9px] text-slate-500 font-bold uppercase">精神DP</div>
+                                    <div className="text-sm font-black text-indigo-400 font-mono mt-0.5">{disciplinePoints} <span className="text-[8px]">DP</span></div>
+                                </div>
+                            </div>
+
+                            {/* Mode toggle / Sensor button */}
+                            <div className="flex gap-2">
+                                <button 
+                                    onClick={requestSensorPermission}
+                                    className={`flex-1 py-1.5 rounded-xl text-[10px] font-bold border transition ${isSensorActive ? 'bg-emerald-950/40 text-emerald-400 border-emerald-800' : 'bg-slate-900 text-slate-400 border-slate-800'}`}
+                                >
+                                    {isSensorActive ? '📡 ジャイロ有効' : '📡 センサー起動'}
+                                </button>
+                                <button 
+                                    onClick={() => { playSound('select'); setMode(mode === 'walk' ? 'run' : 'walk'); }}
+                                    className="flex-1 py-1.5 rounded-xl text-[10px] font-black border bg-rose-950/40 text-rose-400 border-rose-800 flex items-center justify-center gap-1"
+                                >
+                                    <RunningIcon size={12} />
+                                    <span>{mode === 'run' ? 'モード：走り' : 'モード：歩き'}</span>
+                                </button>
+                                <button 
+                                    onClick={simulateStep}
+                                    className="px-2.5 py-1.5 bg-slate-900 border border-slate-800 rounded-xl text-[9px] text-slate-400 hover:text-white"
+                                >
+                                    +100歩
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* ナビゲーション（Q.1 〜 Q.10） */}
+                    <div className="flex justify-between items-center bg-slate-950 p-2.5 rounded-2xl shadow-sm border border-slate-800 mb-2">
+                        <button onClick={goToPrev} disabled={currentIndex === 0} className={`p-2 rounded-lg ${currentIndex === 0 ? 'text-slate-800' : 'text-rose-500 bg-rose-950/20 border border-rose-900/30'}`}>
+                            <ChevronLeft size={22} />
+                        </button>
+                        <div className="text-base font-extrabold text-slate-200 font-mono tracking-widest flex items-center gap-1.5">
+                            <span className="text-rose-500 font-black">MISSION:</span>
+                            <span>{item.id} <span className="text-xs text-slate-500">/ 10</span></span>
+                        </div>
+                        <button onClick={goToNext} disabled={currentIndex === items.length - 1} className={`p-2 rounded-lg ${currentIndex === items.length - 1 ? 'text-slate-800' : 'text-rose-500 bg-rose-950/20 border border-rose-900/30'}`}>
+                            <ChevronRight size={22} />
+                        </button>
+                    </div>
+
+                    {/* タスク達成カード本体 */}
+                    <div key={item.id} className={`p-4 rounded-3xl border-2 shadow-2xl goggins-window ${isLocked ? 'opacity-85' : ''}`}>
+                        
+                        {/* 滞在時間 ＆ 歩数 */}
+                        <div className="flex justify-between items-center mb-4">
+                            <span className={`text-xs font-bold px-3 py-1.5 rounded-lg border ${item.duration ? 'text-slate-100 bg-rose-950/40 border-rose-500/50' : 'text-slate-500 border-slate-800'}`}>
+                                ⏳ 滞在限界: {item.duration || '--分'}
+                            </span>
+                            <div className="flex items-center gap-2">
+                                <span className="text-[10px] font-mono text-slate-400 font-bold border border-slate-800 bg-slate-900/50 rounded px-2.5 py-1">
+                                    👣 {item.stepsCount || 0} 歩
+                                </span>
+                                <button 
+                                    onClick={() => setEditModeId(isEditing ? null : item.id)}
+                                    disabled={isLocked}
+                                    className={`flex items-center gap-1 px-3 py-1 rounded-lg text-sm font-bold border transition-colors ${isEditing ? 'bg-indigo-600 text-white border-indigo-700' : 'bg-slate-900 text-slate-400 border-slate-800'} ${isLocked ? 'opacity-50' : ''}`}
+                                >
+                                    {isEditing ? <Check size={14} /> : <Edit2 size={14} />}
+                                    {isEditing ? '完了' : '打刻修正'}
+                                </button>
+                            </div>
+                        </div>
+                        
+                        {/* 到着・出発 */}
+                        <div className="grid grid-cols-2 gap-2 mb-4">
+                            {isEditing ? (
+                                <div className="flex flex-col gap-1">
+                                    <label className="text-[10px] font-bold text-slate-500 text-center">到着修正</label>
+                                    <input type="time" value={item.arrival || ""} onChange={(e) => handleTimeChange(item.id, 'arrival', e.target.value)} className="w-full p-2 border border-slate-800 rounded-xl text-lg font-bold text-center text-slate-100 bg-slate-950 outline-none" />
+                                </div>
+                            ) : (
+                                <button disabled={isLocked} onClick={() => recordAction(item.id, 'arrival')} className={`py-2.5 rounded-xl text-xs font-extrabold shadow-sm active:scale-95 transition-all ${item.arrival ? 'bg-emerald-600 text-white border-emerald-700 shadow-inner' : 'bg-slate-950 text-emerald-400 border-emerald-500/40 border-2'} ${isLocked ? 'opacity-50' : ''}`}>
+                                    到着<br/><span className="text-base font-mono">{item.arrival ? item.arrival.slice(0, 5) : '--:--'}</span>
+                                </button>
+                            )}
+
+                            {isEditing ? (
+                                <div className="flex flex-col gap-1">
+                                    <label className="text-[10px] font-bold text-slate-500 text-center">出発修正</label>
+                                    <input type="time" value={item.departure || ""} onChange={(e) => handleTimeChange(item.id, 'departure', e.target.value)} className="w-full p-2 border border-slate-800 rounded-xl text-lg font-bold text-center text-slate-100 bg-slate-950 outline-none" />
+                                </div>
+                            ) : (
+                                <button disabled={isLocked} onClick={() => recordAction(item.id, 'departure')} className={`py-2.5 rounded-xl text-xs font-extrabold shadow-sm active:scale-95 transition-all ${item.departure ? 'bg-rose-600 text-white border-rose-700 shadow-inner' : 'bg-slate-950 text-rose-400 border-rose-500/40 border-2'} ${isLocked ? 'opacity-50' : ''}`}>
+                                    出発<br/><span className="text-base font-mono">{item.departure ? item.departure.slice(0, 5) : '--:--'}</span>
+                                </button>
+                            )}
+                        </div>
+
+                        {/* ディシプリン選択ボタン (筋トレ・体幹・ストレッチ) */}
+                        <div className="mb-4 bg-slate-950 p-3 rounded-2xl border border-slate-800">
+                            <label className="block text-[10px] font-bold text-slate-500 mb-2 text-center uppercase tracking-wider font-mono">PHYSICAL DISCIPLINE (タップで記録)</label>
+                            <div className="flex gap-2">
+                                <button 
+                                    disabled={isLocked} 
+                                    onClick={() => toggleDiscipline(item.id, 'workout')} 
+                                    className={`flex-1 py-3 rounded-xl text-xs font-bold border-2 transition-all flex flex-col items-center gap-1 ${dState.workout ? 'bg-rose-600 text-white border-rose-700 shadow-inner' : 'bg-slate-900 text-rose-500 border-rose-500/30'}`}
+                                >
+                                    <span className="text-lg">🏋️</span>
+                                    <span>筋トレ</span>
+                                </button>
+                                <button 
+                                    disabled={isLocked} 
+                                    onClick={() => toggleDiscipline(item.id, 'core')} 
+                                    className={`flex-1 py-3 rounded-xl text-xs font-bold border-2 transition-all flex flex-col items-center gap-1 ${dState.core ? 'bg-indigo-600 text-white border-indigo-700 shadow-inner' : 'bg-slate-900 text-indigo-400 border-indigo-500/30'}`}
+                                >
+                                    <span className="text-lg">💪</span>
+                                    <span>体幹</span>
+                                </button>
+                                <button 
+                                    disabled={isLocked} 
+                                    onClick={() => toggleDiscipline(item.id, 'stretch')} 
+                                    className={`flex-1 py-3 rounded-xl text-xs font-bold border-2 transition-all flex flex-col items-center gap-1 ${dState.stretch ? 'bg-emerald-600 text-white border-emerald-700 shadow-inner' : 'bg-slate-900 text-emerald-400 border-emerald-500/30'}`}
+                                >
+                                    <span className="text-lg">🧘</span>
+                                    <span>ストレッチ</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* REP/SET 枠 */}
+                        <div className="flex items-center gap-2 mb-4 bg-slate-950 p-2 rounded-xl border border-slate-800">
+                            <span className="text-[10px] font-black text-rose-500 w-12 text-center leading-tight font-mono">REP / SET</span>
+                            <div className="flex flex-1 items-center bg-slate-900 rounded-lg border border-slate-800 overflow-hidden shadow-inner h-11">
+                                <button 
+                                    onClick={() => openNumericKeypad(item.id, 'del')}
+                                    disabled={isLocked}
+                                    className="w-full h-full text-center text-sm font-bold text-slate-200 hover:bg-slate-850 active:bg-slate-800 transition"
+                                >
+                                    {item.del || "回数(REP)"}
+                                </button>
+                                <span className="bg-slate-800 h-full w-px"></span>
+                                <button 
+                                    onClick={() => openNumericKeypad(item.id, 'pic')}
+                                    disabled={isLocked}
+                                    className="w-full h-full text-center text-sm font-bold text-slate-200 hover:bg-slate-850 active:bg-slate-800 transition"
+                                >
+                                    {item.pic || "セット(SET)"}
+                                </button>
+                            </div>
+                            
+                            {/* マイクボタン */}
+                            <button 
+                                onClick={() => startVoiceInput(item.id, 'del')} 
+                                disabled={isLocked || recordingId === `num-${item.id}`} 
+                                className={`w-11 h-11 rounded-lg flex items-center justify-center border shadow-sm ${recordingId === `num-${item.id}` ? 'bg-red-600 border-red-700 text-white animate-pulse' : 'bg-slate-900 border-slate-800 text-slate-400'} ${isLocked ? 'opacity-50' : ''}`}
+                            >
+                                <Mic size={18} />
+                            </button>
+                        </div>
+
+                        {/* Memo 枠 */}
+                        <div className="flex items-center gap-2 bg-slate-950 p-2 rounded-xl border border-slate-800">
+                            <span className="text-xs font-bold text-slate-500 w-11 text-center font-mono">MEMO</span>
+                            <div className="flex flex-1 bg-slate-900 rounded-lg border border-slate-800 shadow-inner h-10">
+                                <input 
+                                    type="text" 
+                                    value={item.memo} 
+                                    onChange={(e) => handleTextChange(item.id, 'memo', e.target.value)} 
+                                    disabled={isLocked} 
+                                    className="w-full p-2 text-xs font-bold text-slate-200 outline-none rounded-lg bg-transparent" 
+                                    placeholder="配送先、修行ノートなど" 
+                                />
+                            </div>
+                            <button onClick={() => startMemoVoiceInput(item.id)} disabled={isLocked || recordingId === `memo-${item.id}`} className={`w-10 h-10 rounded-lg flex items-center justify-center border shadow-sm ${recordingId === `memo-${item.id}` ? 'bg-red-600 border-red-700 text-white animate-pulse' : 'bg-gray-900 border-gray-800 text-slate-400'} ${isLocked ? 'opacity-50' : ''}`}>
+                                <Mic size={16} />
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* 次へ進むボタン */}
+                    {currentIndex < items.length - 1 && (
+                        <button 
+                            onClick={goToNext} 
+                            disabled={isLocked}
+                            className={`mt-4 py-4 w-full rounded-2xl text-sm font-black shadow-lg flex items-center justify-center gap-2 active:scale-95 ${isLocked ? 'hidden' : 'bg-gradient-to-r from-red-600 to-rose-600 text-white hover:from-red-500 hover:to-rose-500'}`}
+                        >
+                            <span>✅ 次のミッションへ (No. {item.id + 1})</span>
+                            <ChevronRight size={20} />
+                        </button>
+                    )}
+
+                    {/* Goggins Quotation Widget */}
+                    <div className="bg-slate-950 p-4 rounded-3xl border-2 border-slate-800 text-center space-y-2 mt-4 shadow-lg">
+                        <div className="flex items-center justify-center gap-1.5 text-xs text-rose-500 font-extrabold uppercase font-mono tracking-widest">
+                            <Flame size={14} />
+                            <span>GOGGINS DIALECT</span>
+                        </div>
+                        <p className="text-xs text-slate-300 leading-relaxed italic">
+                            「誰もお前を助けには来ない。手のひらと、お前の脳に老繭（たこ）を作れ！ 筋トレ、体幹、ストレッチこそが折れない精神の防壁になる。Stay hard！！」
+                        </p>
+                    </div>
+
+                    {/* --- DQ-STYLE DIALOG CONFIRM --- */}
+                    {confirmDialog.isOpen && (
+                        <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4">
+                            <div className="bg-slate-900 rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden border border-slate-800">
+                                <div className="p-4 text-sm font-black text-slate-200 border-b border-slate-800 text-center tracking-widest uppercase font-mono">CONFIRM</div>
+                                <div className="p-6 text-slate-300 text-xs text-center font-bold leading-relaxed">{confirmDialog.message}</div>
+                                <div className="p-4 bg-slate-950 flex justify-center gap-3">
+                                    <button onClick={closeDialog} className="px-5 py-2.5 rounded-xl font-bold text-xs text-slate-400 bg-slate-900 border border-slate-800 hover:bg-slate-800">キャンセル</button>
+                                    <button onClick={confirmDialog.onConfirm} className="px-5 py-2.5 rounded-xl font-bold text-xs bg-rose-600 text-white hover:bg-rose-500 shadow-lg">はい</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* --- TACTILE DISCIPLINE KEYPAD MODAL (大画面テンキー) --- */}
+                    {isKeypadOpen && (
+                        <div className="fixed inset-0 bg-black/80 z-[90] flex items-center justify-center p-4">
+                            <div className="dq-window-retro w-full max-w-xs p-5 text-white">
+                                <div className="text-center text-xs font-bold text-rose-500 uppercase tracking-widest font-mono mb-2">
+                                    Discipline Input Keypad
+                                </div>
+                                <div className="text-center text-sm mb-4 font-bold text-slate-300">
+                                    {keypadTarget?.field === 'del' ? '回数 (REP) を入力' : 'セット (SET) を入力'}
+                                </div>
+                                
+                                {/* LCD Screen Display */}
+                                <div className="bg-slate-950 border-2 border-slate-800 rounded-xl p-3 text-right text-2xl font-black font-mono text-rose-400 mb-4 h-14 flex items-center justify-end shadow-inner">
+                                    {keypadValue || "0"}
+                                </div>
+
+                                {/* Matrix Keypad Buttons */}
+                                <div className="grid grid-cols-3 gap-2.5 mb-4">
+                                    {[1,2,3,4,5,6,7,8,9].map(n => (
+                                        <button 
+                                            key={n} 
+                                            onClick={() => handleKeypadPress(n)} 
+                                            className="py-3 bg-slate-900 border border-slate-800 hover:bg-slate-800 active:bg-rose-950 rounded-xl font-black font-mono text-xl transition shadow"
+                                        >
+                                            {n}
+                                        </button>
+                                    ))}
+                                    <button 
+                                        onClick={clearKeypad} 
+                                        className="py-3 bg-red-950/80 border border-red-800 text-red-400 hover:bg-red-900 rounded-xl font-bold text-sm transition shadow"
+                                    >
+                                        クリア
+                                    </button>
+                                    <button 
+                                        onClick={() => handleKeypadPress(0)} 
+                                        className="py-3 bg-slate-900 border border-slate-800 hover:bg-slate-800 rounded-xl font-black font-mono text-xl transition shadow"
+                                    >
+                                        0
+                                    </button>
+                                    <button 
+                                        onClick={() => { playSound('select'); if (keypadValue.length > 0) setKeypadValue(prev => prev.slice(0, -1)); }} 
+                                        className="py-3 bg-slate-900 border border-slate-800 text-slate-400 hover:bg-slate-800 text-xs font-bold rounded-xl transition"
+                                    >
+                                        BS
+                                    </button>
+                                </div>
+
+                                <div className="flex gap-2.5">
+                                    <button 
+                                        onClick={() => setIsKeypadOpen(false)}
+                                        className="w-full py-3 rounded-lg font-bold bg-rose-600 text-white hover:bg-rose-700"
+                                    >
+                                        完了
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Vocation Selector Modal (手帳のカスタム役職) */}
+                    {isVocationModalOpen && (
+                        <div className="fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4">
+                            <div className="dq-window-retro w-full max-w-sm p-5 text-white">
+                                <div className="p-3 text-center border-b border-slate-800 text-xs font-black text-rose-500 font-mono tracking-widest">
+                                    ◆ 精神階級（役職）を変更する
+                                </div>
+                                <div className="p-4 space-y-4">
+                                    <label className="block text-[10px] text-slate-500 font-bold mb-1.5 uppercase font-mono">プリセット階級</label>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        {[
+                                            "一般市民",
+                                            "陸軍レンジャー",
+                                            "ネイビーシールズ",
+                                            "プロドライバー",
+                                            "ロードスター乗り",
+                                            "配達ネコ",
+                                            "メタルキング"
+                                        ].map((vOpt) => (
+                                            <button 
+                                                key={vOpt}
+                                                onClick={() => { playSound('select'); setCustomVocationText(vOpt); }}
+                                                className={`py-2 px-1 text-[10px] rounded-lg border font-bold ${customVocationText === vOpt ? 'bg-rose-950/40 border-rose-500 text-rose-400' : 'bg-slate-900 border-slate-800 text-slate-400'}`}
+                                            >
+                                                {getVocationBadge(vOpt)}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    <div className="pt-3 border-t border-slate-800/80 mt-3">
+                                        <label className="block text-[10px] font-bold text-slate-500 mb-1.5">カスタム入力</label>
+                                        <input 
+                                            type="text" 
+                                            value={customVocationText}
+                                            onChange={(e) => setCustomVocationText(e.target.value)}
+                                            className="w-full p-2.5 text-xs font-bold text-slate-200 bg-slate-950 border border-slate-800 rounded-lg outline-none focus:border-rose-500"
+                                            placeholder="例：Vidmaster, 超強靭配達員"
+                                        />
+                                    </div>
+                                </div>
+                                <div className="p-3 bg-slate-950 flex justify-end gap-2.5 mt-2 border-t border-slate-800">
+                                    <button 
+                                        onClick={() => setIsVocationModalOpen(false)}
+                                        className="px-4 py-2 rounded-xl text-xs font-bold text-slate-400 bg-slate-900 border border-slate-800 hover:bg-slate-850"
+                                    >
+                                        キャンセル
+                                    </button>
+                                    <button 
+                                        onClick={saveVocationChange}
+                                        className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white"
+                                    >
+                                        階級を反映！
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
+
